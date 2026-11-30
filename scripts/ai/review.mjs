@@ -27,10 +27,12 @@ Réponds uniquement en JSON :
 {"verdicts": [{"index": 0, "keep": true, "severity": "bloquant|important|mineur", "reason": "..."}]}`;
 
 function evidenceInDiff(diff, evidence) {
+  // Compare ligne à ligne : le modèle cite souvent sans le "+", sur plusieurs lignes, ou avec "...".
   if (!evidence) return false;
-  const norm = (s) => s.replace(/\s+/g, " ").trim();
-  const e = norm(evidence.replace(/^[+-]/, ""));
-  return e.length > 0 && norm(diff).includes(e);
+  const clean = (l) => l.replace(/^[+\- ]/, "").replace(/\.\.\.|…/g, "").replace(/\s+/g, " ").trim();
+  const diffLines = diff.split("\n").filter((l) => l.startsWith("+") || l.startsWith(" ")).map(clean).filter(Boolean);
+  const evLines = evidence.split("\n").map(clean).filter((l) => l.length >= 8);
+  return evLines.some((e) => diffLines.some((d) => d.includes(e) || (d.length >= 15 && e.includes(d))));
 }
 
 async function main() {
@@ -49,6 +51,9 @@ async function main() {
   // Garde-fou déterministe avant même le vérificateur : une preuve introuvable dans le diff est écartée.
   const candidates = (review.findings || []).filter((f) => evidenceInDiff(diff, f.evidence));
   const droppedNoEvidence = (review.findings || []).length - candidates.length;
+  for (const f of review.findings || []) {
+    if (!candidates.includes(f)) console.log(`[sans preuve] ${f.title} :: ${JSON.stringify(f.evidence)}`);
+  }
 
   let kept = [];
   if (candidates.length) {
