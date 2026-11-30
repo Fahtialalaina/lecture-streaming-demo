@@ -9,8 +9,11 @@ export const PLANS = {
 export function expiresAt(subscription) {
   const plan = PLANS[subscription.plan];
   if (!plan) throw new Error(`Formule inconnue : ${subscription.plan}`);
-  const start = new Date(subscription.startedAt);
-  return new Date(start.getTime() + plan.days * 24 * 60 * 60 * 1000);
+  // L'abonnement court jusqu'à la fin de la dernière journée.
+  const end = new Date(subscription.startedAt);
+  end.setUTCDate(end.getUTCDate() + plan.days);
+  end.setUTCHours(23, 59, 59, 999);
+  return end;
 }
 
 export function isActive(subscription, now = new Date()) {
