@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: production   # validation humaine configurable dans Settings > Environments
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Notes de version IA
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/ai/release-notes.mjs
+      - name: Déploiement
+        run: echo "Brancher ici la commande de déploiement du projet (VPS, Vercel, Docker...)"
+      - name: Smoke test après déploiement
+        if: ${{ vars.HEALTHCHECK_URL != '' }}
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.HEALTHCHECK_URL }}") && [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "Healthcheck en échec, rollback à déclencher" && exit 1
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" --notes-file RELEASE_NOTES.md
